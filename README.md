@@ -6,9 +6,9 @@
 
 ## 下载（Mac）
 
-到 [Releases](https://github.com/yezhihun/salary-clock/releases) 下载最新 `薪时钟_x.x.x_aarch64.dmg`（Apple Silicon / M 系列）。
+到 [Releases](https://github.com/yezhihun/salary-clock/releases) 下载最新 `SalaryClock_x.x.x_aarch64.dmg`（Apple Silicon / M 系列）。
 
-当前版本：[v0.1.0](https://github.com/yezhihun/salary-clock/releases/tag/v0.1.0)
+当前版本：[v0.1.0](https://github.com/yezhihun/salary-clock/releases/tag/v0.1.0)（安装包：`SalaryClock_0.1.0_aarch64.dmg`）
 
 安装：
 1. 打开 DMG，把「薪时钟」拖到「应用程序」
