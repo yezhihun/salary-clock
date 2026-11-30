@@ -6,16 +6,25 @@
 
 ## 下载（Mac）
 
-到 [Releases](https://github.com/yezhihun/salary-clock/releases) 下载最新 `SalaryClock_x.x.x_aarch64.dmg`（Apple Silicon / M 系列）。
+到 [Releases](https://github.com/yezhihun/salary-clock/releases) 下载对应平台安装包：
 
-当前版本：[v0.1.0](https://github.com/yezhihun/salary-clock/releases/tag/v0.1.0)（安装包：`SalaryClock_0.1.0_aarch64.dmg`）
+| 平台 | 文件 |
+|------|------|
+| Mac Apple Silicon (M 系列) | `SalaryClock_*_aarch64.dmg` |
+| Mac Intel | `SalaryClock_*_x64.dmg` |
+| Windows x64 | `SalaryClock_*_x64-setup.exe` |
 
-安装：
+当前版本：[v0.1.0](https://github.com/yezhihun/salary-clock/releases/tag/v0.1.0)
+
+### Mac 安装
 1. 打开 DMG，把「薪时钟」拖到「应用程序」
 2. 若提示无法验证开发者：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许
-3. 从启动台或应用程序打开；关闭窗口会回到菜单栏托盘，不退出
+3. 关闭窗口会回到菜单栏托盘，不退出
 
-当前安装包仅支持 **Apple Silicon**。Intel Mac 暂未提供。
+### Windows 安装
+1. 运行 `SalaryClock_*_x64-setup.exe`
+2. 若 SmartScreen 提示，选「更多信息 → 仍要运行」
+3. 关闭窗口会隐藏到托盘，从托盘退出
 
 ## 功能
 
@@ -66,19 +75,20 @@ npm run build
 
 ```bash
 npm install
-npm run desktop          # 开发模式
-npm run desktop:build    # 打包 .app / .dmg
+npm run desktop                 # 开发模式
+npm run desktop:build           # 当前机器架构
+npm run desktop:build:mac-arm   # Apple Silicon DMG
+npm run desktop:build:mac-intel # Intel Mac DMG（需 rustup target add x86_64-apple-darwin）
+npm run desktop:build:windows   # Windows（需在 Windows 或 CI 上构建）
 ```
 
-Mac 形态：
-- 菜单栏托盘常驻（不占 Dock）
-- 置顶悬浮窗，可拖动顶栏
-- 点击 × 或关闭窗口 → 隐藏到托盘，不退出
+桌面形态：
+- 托盘常驻（Mac 不占 Dock）
+- 置顶悬浮窗，可拖动
+- 关闭窗口 → 隐藏到托盘，不退出
 - 左键点托盘图标 → 显示 / 隐藏窗口
-- 托盘菜单：显示 / 隐藏 / 退出
 
-产物一般在：
-`src-tauri/target/release/bundle/macos/薪时钟.app`
+多平台打包也可推送 tag（如 `v0.1.1`）触发 GitHub Actions。
 
 ## 计算规则（简要）
 

@@ -16,7 +16,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": ["app", "dmg", "nsis"],
     "category": "Utility",
     "shortDescription": "实时薪时钟",
     "longDescription": "把工资变成每分钟都能看见的桌面悬浮时钟。",

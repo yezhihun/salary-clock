@@ -14,6 +14,9 @@
     "tauri": "tauri",
     "desktop": "tauri dev",
     "desktop:build": "tauri build",
+    "desktop:build:mac-arm": "tauri build --target aarch64-apple-darwin",
+    "desktop:build:mac-intel": "tauri build --target x86_64-apple-darwin",
+    "desktop:build:windows": "tauri build --target x86_64-pc-windows-msvc",
     "desktop:icons": "tauri icon public/icons/icon-512.png"
   },
   "dependencies": {
