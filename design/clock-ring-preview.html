@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>薪时钟 · 圆形悬浮窗预览</title>
+  <style>
+    :root {
+      --bg: #0e1410;
+      --ink: #eef5ef;
+      --muted: #829187;
+      --accent: #b8f477;
+      --track: #26342a;
+      --face: #121a14;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      background: transparent;
+      font-family: Manrope, "PingFang SC", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+    }
+    body {
+      display: grid;
+      place-items: center;
+      padding: 40px 16px;
+      background:
+        radial-gradient(ellipse at 30% 20%, #24352a 0%, transparent 45%),
+        radial-gradient(ellipse at 80% 80%, #1a221c 0%, transparent 40%),
+        #0a0e0b;
+    }
+    .hint {
+      position: fixed;
+      top: 16px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      pointer-events: none;
+    }
+    /* 整窗就是圆，不是矩形套圆 */
+    .clock-window {
+      --progress: 60.9;
+      --size: min(360px, 86vw);
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      position: relative;
+      background: radial-gradient(circle at 32% 24%, #243528 0%, #141c16 42%, #0c110e 78%, #080b09 100%);
+      box-shadow:
+        inset 0 3px 6px rgba(255, 255, 255, 0.1),
+        inset 0 -14px 28px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 1px rgba(184, 244, 119, 0.06);
+      filter:
+        drop-shadow(0 16px 28px rgba(0, 0, 0, 0.55))
+        drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35))
+        drop-shadow(0 0 18px rgba(132, 200, 80, 0.12));
+      overflow: hidden;
+    }
+    .clock-sheen {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 3;
+      background:
+        radial-gradient(circle at 30% 16%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 28%, transparent 52%),
+        linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, transparent 38%);
+      mix-blend-mode: soft-light;
+    }
+    .clock-window svg.ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .groove { fill: none; stroke: rgba(0, 0, 0, 0.55); stroke-width: 14; }
+    .track { fill: none; stroke: #2a3a2f; stroke-width: 8; }
+    .track-inner { fill: none; stroke: rgba(255, 255, 255, 0.05); stroke-width: 1.5; }
+    .bar {
+      fill: none;
+      stroke: url(#ringGrad);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 339.292;
+      stroke-dashoffset: calc(339.292 * (1 - var(--progress) / 100));
+      transition: stroke-dashoffset 0.45s ease;
+      filter: drop-shadow(0 0 6px rgba(156, 222, 80, 0.55)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+    }
+    .face {
+      position: absolute;
+      inset: 13%;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8%;
+      z-index: 2;
+      background: radial-gradient(circle at 40% 30%, rgba(36, 52, 40, 0.55) 0%, rgba(12, 17, 14, 0.2) 55%, transparent 70%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -10px 22px rgba(0, 0, 0, 0.35);
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #b8c6bb;
+      margin-bottom: 10px;
+    }
+    .status i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #a5ed61;
+      box-shadow: 0 0 8px #a5ed61;
+    }
+    .label {
+      font: 500 10px "DM Mono", ui-monospace, Menlo, monospace;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .amount {
+      font: 800 clamp(28px, 8vw, 36px) "DM Mono", ui-monospace, Menlo, monospace;
+      letter-spacing: -1.5px;
+      color: var(--accent);
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.18),
+        0 3px 0 rgba(20, 40, 18, 0.35),
+        0 0 24px rgba(156, 222, 80, 0.35),
+        0 10px 28px rgba(0, 0, 0, 0.35);
+      line-height: 1.05;
+    }
+    .time {
+      margin-top: 10px;
+      font: 500 14px "DM Mono", ui-monospace, Menlo, monospace;
+      color: #f0f5ef;
+      letter-spacing: 1px;
+    }
+    .pct {
+      margin-top: 6px;
+      font: 500 11px "DM Mono", ui-monospace, Menlo, monospace;
+      color: #c4f58e;
+    }
+    .quote {
+      margin: 14px 0 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #d4e5d0;
+      max-width: 16em;
+    }
+    .links {
+      position: absolute;
+      bottom: 14%;
+      left: 0;
+      right: 0;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+    .links button {
+      border: 0;
+      background: transparent;
+      color: #91a094;
+      font: 500 11px inherit;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .links button:hover { color: var(--accent); }
+    .controls {
+      margin-top: 28px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .controls button {
+      border: 1px solid #2c3a30;
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #1b2820;
+      font: 500 12px inherit;
+      cursor: pointer;
+      color: #b8c6bb;
+    }
+  </style>
+</head>
+<body>
+  <p class="hint">整窗圆形悬浮时钟 · 金额无 ¥ · 文案在金额下方</p>
+
+  <div class="clock-window" id="dial" style="--progress: 60.9">
+    <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#6faa3d" />
+          <stop offset="45%" stop-color="#b8f477" />
+          <stop offset="100%" stop-color="#e2ffb0" />
+        </linearGradient>
+      </defs>
+      <circle class="groove" cx="60" cy="60" r="54" />
+      <circle class="track" cx="60" cy="60" r="54" />
+      <circle class="track-inner" cx="60" cy="60" r="49.5" />
+      <circle class="bar" cx="60" cy="60" r="54" />
+    </svg>
+    <div class="clock-sheen" aria-hidden="true"></div>
+
+    <div class="face" data-tauri-drag-region>
+      <div class="status"><i></i>正在搬砖</div>
+      <div class="label">今日已赚</div>
+      <div class="amount">1,015.76</div>
+      <div class="time" id="clock">15:34:42</div>
+      <div class="pct" id="pct">60.9%</div>
+      <p class="quote">老板的饼还没熟，你的钱已经熟了。</p>
+    </div>
+
+    <div class="links">
+      <button type="button">设置</button>
+      <button type="button">统计</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" data-p="12">12%</button>
+    <button type="button" data-p="45">45%</button>
+    <button type="button" data-p="60.9">60.9%</button>
+    <button type="button" data-p="92">92%</button>
+  </div>
+
+  <script>
+    const dial = document.getElementById("dial");
+    const pct = document.getElementById("pct");
+    const clock = document.getElementById("clock");
+    function tick() {
+      clock.textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    }
+    tick();
+    setInterval(tick, 1000);
+    document.querySelectorAll("[data-p]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = Number(btn.dataset.p);
+        dial.style.setProperty("--progress", String(p));
+        pct.textContent = p.toFixed(1) + "%";
+      });
+    });
+  </script>
+</body>
+</html>
