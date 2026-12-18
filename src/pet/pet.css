@@ -1,0 +1,13 @@
+/* Pet window: the webview and canvas must stay fully transparent. */
+html,
+body {
+  background: transparent;
+}
+
+canvas {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The 3D idle loop is paused by the renderer when this is requested. */
+}

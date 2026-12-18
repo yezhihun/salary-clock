@@ -11,7 +11,9 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         extensionNewtab: resolve(__dirname, 'extension/newtab.html'),
-        extensionPopup: resolve(__dirname, 'extension/popup.html')
+        extensionPopup: resolve(__dirname, 'extension/popup.html'),
+        pet: resolve(__dirname, 'pet.html'),
+        petBubble: resolve(__dirname, 'pet-bubble.html')
       }
     }
   },

@@ -1,3 +1,4 @@
+import { formatDuration } from './salary'
 import type { EarningsSnapshot } from './types'
 
 const lines = {
@@ -41,4 +42,20 @@ export function getCopy(snapshot: EarningsSnapshot, now = new Date()) {
   const options = lines[snapshot.status]
   const index = (now.getDate() + Math.floor(snapshot.todayProgress)) % options.length
   return options[index]
+}
+
+/** RTL marquee strip: remain-to-off + slogan (duplicated by CSS for seamless loop). */
+export function getMarqueeText(snapshot: EarningsSnapshot, now = new Date()) {
+  const quote = getCopy(snapshot, now)
+  let head: string
+  if (snapshot.status === 'working') {
+    head = `距离下班还有 ${formatDuration(snapshot.minutesRemaining)}`
+  } else if (snapshot.status === 'before') {
+    head = '距离上班不远了'
+  } else if (snapshot.status === 'after') {
+    head = '今日已收工'
+  } else {
+    head = '今天休息'
+  }
+  return `${head}  ·  ${quote}`
 }

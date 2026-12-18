@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>薪时钟 · 气泡</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        font-family: Manrope, "PingFang SC", "Helvetica Neue", sans-serif;
+      }
+      body {
+        display: grid;
+        place-items: end center;
+        padding-bottom: 14px;
+        box-sizing: border-box;
+      }
+      #bubble {
+        position: relative;
+        max-width: 280px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        border: 1px solid #2b3d2e;
+        background: rgba(12, 18, 13, 0.94);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+        color: #e6f2e4;
+        font-size: 13px;
+        line-height: 1.5;
+        text-align: center;
+        opacity: 0;
+        transform: translateY(6px) scale(0.97);
+      }
+      #bubble::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -7px;
+        width: 12px;
+        height: 12px;
+        margin-left: -6px;
+        background: rgba(12, 18, 13, 0.94);
+        border-right: 1px solid #2b3d2e;
+        border-bottom: 1px solid #2b3d2e;
+        transform: rotate(45deg);
+      }
+      #bubble.in {
+        animation: bubble-in 0.18s ease-out forwards;
+      }
+      @keyframes bubble-in {
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      #bubble span {
+        color: #b8f477;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bubble" role="status" aria-live="polite"><span id="text"></span></div>
+    <script type="module" src="/src/pet/bubble.ts"></script>
+  </body>
+</html>

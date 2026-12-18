@@ -232,12 +232,42 @@ button, input { font: inherit; }
   color: #c4f58e;
 }
 
-.face .quote {
-  margin: 12px 0 0;
+.face .quote-marquee {
+  margin: 12px auto 0;
+  width: min(72%, 15.5em);
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.face .quote-track {
+  display: flex;
+  width: max-content;
+  gap: 0;
+  animation: quote-marquee-rtl 18s linear infinite;
+  will-change: transform;
+}
+
+.face .quote-track span {
+  flex: none;
+  white-space: nowrap;
   font-size: 12px;
   line-height: 1.45;
   color: #d4e5d0;
-  max-width: 16em;
+  /* padding is part of each segment so -50% = exactly one loop */
+  padding-right: 2.5em;
+}
+
+@keyframes quote-marquee-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face .quote-track {
+    animation: none;
+    transform: none;
+  }
 }
 
 .hide-btn {
@@ -338,12 +368,6 @@ html.desktop .shell-panel {
 
 html.desktop .shell-panel .panel {
   margin-bottom: 8px;
-}
-
-.face .remain {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--muted);
 }
 
 .ctx-menu {

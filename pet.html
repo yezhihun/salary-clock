@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/icons/icon-32.png" />
+    <title>薪时钟 · 桌宠</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      #stage {
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      #fps {
+        position: fixed;
+        left: 6px;
+        top: 6px;
+        display: none;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #b8f477;
+        font: 11px/1.2 ui-monospace, SFMono-Regular, monospace;
+      }
+      #zzz {
+        position: fixed;
+        right: 20px;
+        top: 30px;
+        pointer-events: none;
+        color: #b8f477;
+        font: 600 14px/1 ui-monospace, SFMono-Regular, monospace;
+        letter-spacing: 2px;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+      }
+      #zzz.show {
+        opacity: 1;
+        animation: zzz-float 2.4s ease-in-out infinite;
+      }
+      @keyframes zzz-float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-6px);
+        }
+      }
+      .pet-menu {
+        position: fixed;
+        z-index: 20;
+        box-sizing: border-box;
+        width: min(220px, calc(100vw - 10px));
+        max-height: calc(100vh - 10px);
+        overflow-y: auto;
+        padding: 7px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+        border-radius: 8px;
+        border: 1px solid rgba(126, 163, 118, 0.42);
+        background: rgba(14, 21, 15, 0.96);
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+        backdrop-filter: blur(12px);
+      }
+      .pet-menu[hidden] {
+        display: none;
+      }
+      .pet-menu button {
+        min-height: 30px;
+        padding: 6px 7px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #dfe9dc;
+        font: 11px/1.2 Manrope, "PingFang SC", sans-serif;
+        text-align: center;
+        cursor: pointer;
+      }
+      .pet-menu button:hover {
+        background: rgba(184, 244, 119, 0.14);
+        color: #b8f477;
+      }
+      .pet-menu button.active {
+        background: rgba(184, 244, 119, 0.13);
+        color: #c8ff8e;
+      }
+      .pet-menu .wide {
+        grid-column: 1 / -1;
+      }
+      .pet-menu .quiet {
+        color: #9ca99a;
+      }
+      .pet-menu .gestures {
+        padding: 4px 0 7px;
+        border-bottom: 1px solid rgba(184, 244, 119, .16);
+        color: #b8d3ae;
+        font: 11px/1.4 "PingFang SC", sans-serif;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="pet"></canvas></div>
+    <div id="fps"></div>
+    <div id="zzz" aria-hidden="true">z z z</div>
+    <nav id="menu" class="pet-menu" hidden>
+      <div class="wide gestures">头顶来回划是摸摸 · 轻点敲头 · 长按拎起</div>
+      <button type="button" data-action="pet">摸摸</button>
+      <button type="button" data-action="feed">喂食</button>
+      <button type="button" data-action="work">工作</button>
+      <button type="button" data-action="walk">散步</button>
+      <button type="button" data-action="sit">坐下</button>
+      <button type="button" data-action="wave">打招呼</button>
+      <button type="button" data-action="sleep">睡觉</button>
+      <button type="button" data-action="accessory">配饰 · 时钟领带</button>
+      <button type="button" data-action="settings" class="wide">工资设置</button>
+      <button type="button" data-action="hide" class="wide quiet">隐藏桌宠</button>
+    </nav>
+    <script type="module" src="/src/pet/main.ts"></script>
+  </body>
+</html>

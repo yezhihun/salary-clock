@@ -8,3 +8,4 @@ src-tauri/gen
 *.log
 .vscode/*
 !.vscode/extensions.json
+.workbuddy-ai/

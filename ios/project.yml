@@ -1,0 +1,64 @@
+name: SalaryClock
+options:
+  bundleIdPrefix: com.salaryclock
+  deploymentTarget:
+    iOS: "16.2"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SalaryClock:
+    type: application
+    platform: iOS
+    sources:
+      - path: SalaryClock
+        excludes:
+          - Resources/**
+      - path: Shared
+    resources:
+      - path: SalaryClock/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.salaryclock.mobile
+        INFOPLIST_FILE: SalaryClock/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        DEVELOPMENT_TEAM: ""
+    dependencies:
+      - target: SalaryClockWidget
+        embed: true
+        codeSign: true
+    scheme:
+      testTargets: []
+
+  SalaryClockWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SalaryClockWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.salaryclock.mobile.widget
+        INFOPLIST_FILE: SalaryClockWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+        DEVELOPMENT_TEAM: ""
+        INFOPLIST_KEY_CFBundleDisplayName: 薪时钟
+    info:
+      path: SalaryClockWidget/Info.plist
+      properties:
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

@@ -1,6 +1,6 @@
 [package]
 name = "salary-clock"
-version = "0.1.0"
+version = "0.2.0"
 description = "Salary Clock desktop app"
 authors = ["Salary Clock"]
 edition = "2021"
