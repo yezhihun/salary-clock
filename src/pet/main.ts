@@ -5,6 +5,7 @@ import { getCopy } from '../core/copy'
 import { loadSettings } from '../core/storage'
 import { PET_ACTION_DURATION, type PetAction } from './actions'
 import { LIFT_DELAY, PetGestures } from './gestures'
+import { pickGossipLine, pickLine, pickTimeLine } from './lines'
 import { createClockPet } from '../../pet-v2/clockwork/runtime.js'
 import './pet.css'
 
@@ -55,17 +56,6 @@ let autoSleeping = false
 let nextAutoAt = performance.now() + 4000
 const dragMode: 'js' | 'native' = params.get('drag') === 'native' ? 'native' : 'js'
 
-const petLines = ['摸头可以，别摸鱼。', '再摸要加钱。', '这一下算免费，下不为例。']
-const rubLines = ['嗯……再往左一点。', '今天的加班费就收这个吧。', '别停，刚好挠到啦。']
-const knockLines = ['在呢，没摸鱼！', '轻点，角还在长呢。', '再敲就要打卡下班了！']
-const feedLines = ['这顿算你请的，谢谢老板。', '边吃边搬砖，效率翻倍。', '贡品收下了，工资里扣。']
-const sleepLines = ['睡了，有事托梦。', '今天的班，明天再上。', '关机，充电。']
-const wakeLines = ['醒了，继续搬砖。', '梦里也在打卡。', '谁把我叫醒的？']
-const workLines = ['键盘一响，工资到账。', '开始认真摸鱼。', '今天的砖，有点烫手。']
-const walkLines = ['出去透口气，马上回来。', '巡逻一下工位。', '步数也是生产力。']
-const accessoryLines = ['换个造型，继续上班。', '装上了，气质立刻不一样。', '配饰已就位。']
-
-const pick = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)]
 function updateMenuState() {
   if (sleepButton) sleepButton.textContent = mode === 'sleep' ? '起床' : '睡觉'
   if (accessoryButton) {
@@ -123,16 +113,16 @@ function welcome() {
 
 function feed() {
   temporaryAction('eat')
-  void showBubble(pick(feedLines))
+  void showBubble(pickLine('feed'))
 }
 
 function toggleSleep() {
   if (mode === 'sleep') {
     enterAction('idle')
-    void showBubble(pick(wakeLines))
+    void showBubble(pickLine('wake'))
   } else {
     enterAction('sleep')
-    void showBubble(pick(sleepLines))
+    void showBubble(pickLine('sleep'))
   }
 }
 
@@ -141,8 +131,9 @@ function setPersistentAction(next: PetAction) {
   manualPose = !alreadyActive && (next === 'work' || next === 'sit') ? next : 'idle'
   togglePersistent(next)
   if (!alreadyActive) {
-    const lines = next === 'work' ? workLines : next === 'walk' ? walkLines : null
-    if (lines) void showBubble(pick(lines))
+    if (next === 'work' || next === 'walk' || next === 'sit') {
+      void showBubble(pickLine(next))
+    }
   }
 }
 
@@ -150,7 +141,18 @@ function changeAccessory() {
   scene.cycleAccessory()
   localStorage.setItem(ACCESSORY_KEY, scene.accessoryId())
   updateMenuState()
-  void showBubble(pick(accessoryLines))
+  void showBubble(pickLine('accessory'))
+}
+
+/** 环境吐槽：优先匹配当前时间/上班状态（深夜、周末、加班…），否则随机老板/余额八卦或盯表吐槽 */
+function ambientLine(): string {
+  const now = new Date()
+  const snap = calculateSnapshot(loadSettings(), now)
+  if (Math.random() < 0.65) {
+    const timed = pickTimeLine(now, snap)
+    if (timed) return timed
+  }
+  return snap.status === 'working' && Math.random() < 0.4 ? pickLine('watch') : pickGossipLine()
 }
 
 async function showBubble(text?: string) {
@@ -210,17 +212,17 @@ menuEl?.addEventListener('click', (event) => {
   if (action === 'feed') feed()
   else if (action === 'pet') {
     react()
-    void showBubble(pick(petLines))
+    void showBubble(pickLine('pet'))
   } else if (action === 'work') setPersistentAction('work')
   else if (action === 'walk') {
-    if (mode !== 'walk' && startWalk()) void showBubble(pick(walkLines))
+    if (mode !== 'walk' && startWalk()) void showBubble(pickLine('walk'))
     else setPersistentAction('walk')
   }
   else if (action === 'sit') setPersistentAction('sit')
   else if (action === 'sleep') toggleSleep()
   else if (action === 'wave') {
     welcome()
-    void showBubble()
+    void showBubble(pickLine('wave'))
   } else if (action === 'accessory') changeAccessory()
   else if (action === 'settings' && isDesktop) void invoke('pet_open_main')
   else if (action === 'hide' && win) void win.hide()
@@ -242,6 +244,11 @@ function pickUp() {
   scene.setPress(false)
   scene.clearLookAt()
   enterAction('drag')
+  const now = performance.now()
+  if (now - lastReactionAt > 2500) {
+    void showBubble(pickLine('lift'))
+    lastReactionAt = now
+  }
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -271,7 +278,7 @@ function reactToStroke(event: PointerEvent, now: number) {
   if (stroke && now - lastRubAt > 680) {
     pauseAutonomy(now)
     temporaryAction('pet')
-    if (now - lastRubAt > 3000) void showBubble(pick(rubLines))
+    if (now - lastRubAt > 3000) void showBubble(pickLine('rub'))
     lastRubAt = now
   }
   if (mode === 'pet') scene.setRub(offset * 5)
@@ -330,18 +337,23 @@ function finishPress(id: number, cancelled = false) {
   if (result.type === 'drop') {
     void savePosition()
     temporaryAction('drop')
+    if (now - lastReactionAt > 1800) {
+      void showBubble(pickLine('drop'))
+      lastReactionAt = now
+    }
   } else if (mode === 'sleep') {
     enterAction('idle')
-    void showBubble(pick(wakeLines))
+    void showBubble(pickLine('wake'))
   } else if (result.type === 'knock') {
     temporaryAction('knock', result.count)
     if (now - lastReactionAt > 2000 || (result.count === 3 && now - lastReactionAt > 400)) {
-      void showBubble(knockLines[result.count - 1])
+      const knockCategory = result.count === 1 ? 'knock1' : result.count === 2 ? 'knock2' : 'knock3'
+      void showBubble(pickLine(knockCategory))
       lastReactionAt = now
     }
   } else {
     react()
-    void showBubble()
+    void showBubble(Math.random() < 0.3 ? ambientLine() : pickLine('tap'))
   }
 }
 
@@ -392,7 +404,6 @@ async function restorePosition() {
   await syncWindowPos()
 }
 
-const watchLines = ['看一眼表，又少了一分钟。', '这一分钟值多少钱，我算过了。', '时间在走，工资也在走。']
 const AUTO_SLEEP_MS = 180_000
 const BORED_MS = 45_000
 const GAZE_REACH = 520
@@ -402,7 +413,7 @@ function noteActivity(now: number) {
   if (autoSleeping && mode === 'sleep') {
     autoSleeping = false
     temporaryAction('stretch')
-    void showBubble(pick(wakeLines))
+    void showBubble(pickLine('wake'))
     nextAutoAt = now + 6000
   }
 }
@@ -518,12 +529,19 @@ function autoTick(now: number) {
     ['eat', 0.6]
   ])
   if (next === 'walk') {
-    if (startWalk() && Math.random() < 0.3) void showBubble(pick(walkLines))
-  } else if (next === 'sit') holdAction('sit', 8000 + Math.random() * 10000)
-  else if (next === 'work') holdAction('work', 10000 + Math.random() * 15000)
-  else {
+    if (startWalk() && Math.random() < 0.3) void showBubble(pickLine('walk'))
+  } else if (next === 'sit') {
+    holdAction('sit', 8000 + Math.random() * 10000)
+    if (Math.random() < 0.3) void showBubble(pickLine('sit'))
+  } else if (next === 'work') {
+    holdAction('work', 10000 + Math.random() * 15000)
+    if (Math.random() < 0.3) void showBubble(pickLine('work'))
+  } else {
     temporaryAction(next)
-    if (next === 'watch' && Math.random() < 0.35) void showBubble(pick(watchLines))
+    if (next === 'watch' && Math.random() < 0.4) void showBubble(ambientLine())
+    else if (next === 'yawn' && Math.random() < 0.35) void showBubble(pickLine('yawn'))
+    else if (next === 'stretch' && Math.random() < 0.3) void showBubble(pickLine('stretch'))
+    else if (Math.random() < 0.08) void showBubble(ambientLine())
   }
 }
 
