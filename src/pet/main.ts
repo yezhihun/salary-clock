@@ -1,11 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
-import { cursorPosition, getCurrentWindow } from '@tauri-apps/api/window'
+import { availableMonitors, cursorPosition, getCurrentWindow } from '@tauri-apps/api/window'
 import { calculateSnapshot } from '../core/salary'
 import { getCopy } from '../core/copy'
 import { loadSettings } from '../core/storage'
 import { PET_ACTION_DURATION, type PetAction } from './actions'
-import { LIFT_DELAY, PetGestures } from './gestures'
+import { areaForWindow, clampToDesktop, workAreaRect, type Rect } from './desktop'
+import { LIFT_DELAY, PetGestures, recoverMouseDrag } from './gestures'
 import { pickGossipLine, pickLine, pickTimeLine } from './lines'
+import { createPetMenu } from './menu'
 import { createClockPet } from '../../pet-v2/clockwork/runtime.js'
 import './pet.css'
 
@@ -15,16 +17,14 @@ const params = new URLSearchParams(location.search)
 const canvas = document.querySelector<HTMLCanvasElement>('#pet')
 if (!canvas) throw new Error('missing #pet canvas')
 
-const savedAccessory = localStorage.getItem(ACCESSORY_KEY) ?? 'tie'
+const previewAccessory = import.meta.env.DEV ? params.get('accessory') : null
+const savedAccessory = previewAccessory ?? localStorage.getItem(ACCESSORY_KEY) ?? 'tie'
 const scene = createClockPet(canvas, { accessory: savedAccessory })
 if (import.meta.env.DEV) {
   Object.assign(window, { __petScene: scene, __petCharacter: scene.character })
 }
 const fpsEl = document.querySelector<HTMLElement>('#fps')
 const zzzEl = document.querySelector<HTMLElement>('#zzz')
-const menuEl = document.querySelector<HTMLElement>('#menu')
-const sleepButton = menuEl?.querySelector<HTMLButtonElement>('[data-action="sleep"]') ?? null
-const accessoryButton = menuEl?.querySelector<HTMLButtonElement>('[data-action="accessory"]') ?? null
 const showFps = params.has('fps') && fpsEl !== null
 if (fpsEl) fpsEl.style.display = showFps ? 'block' : 'none'
 
@@ -36,6 +36,8 @@ let dragStartWin = { x: 0, y: 0 }
 const gestures = new PetGestures()
 let liftTimer = 0
 let nativeDragging = false
+let mousePress = false
+let stopRecovery: (() => void) | undefined
 let lastScreenX = 0
 let lastMotionAt = 0
 let lastRubAt = -Infinity
@@ -56,19 +58,12 @@ let autoSleeping = false
 let nextAutoAt = performance.now() + 4000
 const dragMode: 'js' | 'native' = params.get('drag') === 'native' ? 'native' : 'js'
 
-function updateMenuState() {
-  if (sleepButton) sleepButton.textContent = mode === 'sleep' ? '起床' : '睡觉'
-  if (accessoryButton) {
-    accessoryButton.textContent = `配饰 · ${scene.accessoryLabel(scene.accessoryId())}`
-  }
-  menuEl?.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((button) => {
-    const action = button.dataset.action
-    button.classList.toggle(
-      'active',
-      action === mode || (action === 'accessory' && scene.accessoryId() !== 'none')
-    )
-  })
-}
+const menu = createPetMenu(scene, canvas, runMenuAction, outfit => {
+  if (previewAccessory === null) localStorage.setItem(ACCESSORY_KEY, JSON.stringify(outfit))
+}, line => {
+  pauseAutonomy(performance.now())
+  if (line) void showBubble(line)
+})
 
 function leaveWalk(next: PetAction) {
   if (next === 'walk') return
@@ -83,7 +78,7 @@ function enterAction(next: PetAction, intensity = 1) {
   if (next !== 'sleep') autoSleeping = false
   scene.playAction(next, intensity)
   zzzEl?.classList.toggle('show', next === 'sleep')
-  updateMenuState()
+  if (menu.open) menu.updateAction(mode)
 }
 
 function temporaryAction(next: PetAction, intensity = 1) {
@@ -137,13 +132,6 @@ function setPersistentAction(next: PetAction) {
   }
 }
 
-function changeAccessory() {
-  scene.cycleAccessory()
-  localStorage.setItem(ACCESSORY_KEY, scene.accessoryId())
-  updateMenuState()
-  void showBubble(pickLine('accessory'))
-}
-
 /** 环境吐槽：优先匹配当前时间/上班状态（深夜、周末、加班…），否则随机老板/余额八卦或盯表吐槽 */
 function ambientLine(): string {
   const now = new Date()
@@ -172,13 +160,38 @@ async function syncWindowPos() {
   winPos = { x: pos.x / scale, y: pos.y / scale }
 }
 
-function clampToScreen(pos: { x: number; y: number }) {
-  const maxX = Math.max(0, window.screen.availWidth - window.innerWidth)
-  const maxY = Math.max(0, window.screen.availHeight - window.innerHeight)
+let desktopAreas: Rect[] = []
+
+function petSize() {
+  return { w: window.innerWidth, h: window.innerHeight }
+}
+
+function fallbackArea(): Rect {
+  const screen = window.screen as Screen & { availLeft?: number; availTop?: number }
   return {
-    x: Math.min(maxX, Math.max(0, pos.x)),
-    y: Math.min(maxY, Math.max(0, pos.y))
+    x: screen.availLeft ?? 0,
+    y: screen.availTop ?? 0,
+    w: window.screen.availWidth,
+    h: window.screen.availHeight
   }
+}
+
+async function refreshDesktop() {
+  if (!isDesktop) {
+    desktopAreas = [fallbackArea()]
+    return
+  }
+  try {
+    const areas = (await availableMonitors()).map(workAreaRect).filter((area) => area.w > 0 && area.h > 0)
+    desktopAreas = areas.length ? areas : [fallbackArea()]
+  } catch {
+    desktopAreas = [fallbackArea()]
+  }
+}
+
+function clampToScreen(pos: { x: number; y: number }) {
+  const areas = desktopAreas.length ? desktopAreas : [fallbackArea()]
+  return clampToDesktop(pos, petSize(), areas)
 }
 
 async function savePosition() {
@@ -186,29 +199,11 @@ async function savePosition() {
   const pos = clampToScreen(winPos)
   localStorage.setItem(POS_KEY, JSON.stringify(pos))
   await invoke('pet_move_to', { x: pos.x, y: pos.y })
+  await syncWindowPos()
 }
 
-function closeMenu() {
-  if (menuEl) menuEl.hidden = true
-}
-
-function openMenu(x: number, y: number) {
-  if (!menuEl) return
-  menuEl.hidden = false
-  const width = menuEl.offsetWidth || 190
-  const height = menuEl.offsetHeight || 210
-  menuEl.style.left = `${Math.max(4, Math.min(x, window.innerWidth - width - 6))}px`
-  menuEl.style.top = `${Math.max(4, Math.min(y, window.innerHeight - height - 6))}px`
-}
-
-menuEl?.addEventListener('pointerdown', (event) => event.stopPropagation())
-menuEl?.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest('button')
-  const action = button?.dataset.action
-  closeMenu()
-  if (!action) return
+function runMenuAction(action: string) {
   if (action === 'sleep' || action === 'walk') manualPose = 'idle'
-  nextAutoAt = performance.now() + 8000
   if (action === 'feed') feed()
   else if (action === 'pet') {
     react()
@@ -223,14 +218,15 @@ menuEl?.addEventListener('click', (event) => {
   else if (action === 'wave') {
     welcome()
     void showBubble(pickLine('wave'))
-  } else if (action === 'accessory') changeAccessory()
+  } else if (action === 'stretch') {
+    temporaryAction('stretch')
+    void showBubble(pickLine('stretch'))
+  }
   else if (action === 'settings' && isDesktop) void invoke('pet_open_main')
   else if (action === 'hide' && win) void win.hide()
-})
+}
 
-window.addEventListener('pointerdown', (event) => {
-  if (menuEl && !menuEl.hidden && !menuEl.contains(event.target as Node)) closeMenu()
-})
+document.querySelector('#stage')!.addEventListener('pointerdown', () => menu.close())
 
 function pauseAutonomy(now: number) {
   lastActivity = now
@@ -252,21 +248,30 @@ function pickUp() {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || gestures.active) return
-  closeMenu()
+  if (event.button !== 0 || menu.open) return
+  // A fresh mouse-down can arrive before the previous recovery sample returns.
+  if (stopRecovery && event.pointerId === gestures.pointerId) finishPress(event.pointerId, true)
+  if (gestures.active) return
   const part = scene.hitTest(event.clientX, event.clientY)
   if (!part) return
+  event.preventDefault()
   const now = performance.now()
   pauseAutonomy(now)
+  void refreshDesktop()
   dragStartWin = { ...winPos }
   lastScreenX = event.screenX
   lastMotionAt = now
+  mousePress = event.pointerType === 'mouse'
   gestures.begin(event.pointerId, part, { x: event.screenX, y: event.screenY }, now)
-  canvas.setPointerCapture(event.pointerId)
   scene.setPress(true)
   liftTimer = window.setTimeout(() => {
     if (gestures.lift(event.pointerId)) pickUp()
   }, LIFT_DELAY)
+  try {
+    canvas.setPointerCapture(event.pointerId)
+  } catch {
+    interruptedPress(event.pointerId)
+  }
 })
 
 function reactToStroke(event: PointerEvent, now: number) {
@@ -287,7 +292,7 @@ function reactToStroke(event: PointerEvent, now: number) {
 canvas.addEventListener('pointermove', (event) => {
   const now = performance.now()
   if (!gestures.active) {
-    if (event.buttons !== 0 || (menuEl && !menuEl.hidden)) return
+    if (event.buttons !== 0 || menu.open) return
     reactToStroke(event, now)
     if (!isDesktop) {
       noteActivity(now)
@@ -297,22 +302,28 @@ canvas.addEventListener('pointermove', (event) => {
     }
     return
   }
-  if (event.pointerId !== gestures.pointerId) return
-  const delta = gestures.move(event.pointerId, { x: event.screenX, y: event.screenY })
+  if (!stopRecovery) movePress(event.pointerId, event.screenX, event.screenY)
+})
+
+function movePress(id: number, x: number, y: number) {
+  const delta = gestures.move(id, { x, y })
   if (!delta) return
   if (mode !== 'drag') pickUp()
-  const velocity = (event.screenX - lastScreenX) / Math.max(8, now - lastMotionAt)
+  const now = performance.now()
+  const velocity = (x - lastScreenX) / Math.max(8, now - lastMotionAt)
   scene.setTilt(velocity * .32)
-  lastScreenX = event.screenX
+  lastScreenX = x
   lastMotionAt = now
   if (!win) return
   if (dragMode === 'native') {
-    if (!nativeDragging) void dragNative(event.pointerId)
+    if (!nativeDragging) void dragNative(id)
     return
   }
-  winPos = clampToScreen({ x: dragStartWin.x + delta.dx, y: dragStartWin.y + delta.dy })
+  const next = clampToScreen({ x: dragStartWin.x + delta.dx, y: dragStartWin.y + delta.dy })
+  if (next.x === winPos.x && next.y === winPos.y) return
+  winPos = next
   void invoke('pet_move_to', winPos)
-})
+}
 
 async function dragNative(pointerId: number) {
   nativeDragging = true
@@ -327,6 +338,8 @@ async function dragNative(pointerId: number) {
 
 function finishPress(id: number, cancelled = false) {
   if (gestures.pointerId !== id || nativeDragging) return
+  stopRecovery?.()
+  stopRecovery = undefined
   window.clearTimeout(liftTimer)
   const now = performance.now()
   const result = gestures.end(id, now, cancelled)
@@ -357,16 +370,31 @@ function finishPress(id: number, cancelled = false) {
   }
 }
 
-canvas.addEventListener('pointerup', (event) => finishPress(event.pointerId))
-canvas.addEventListener('pointercancel', (event) => finishPress(event.pointerId, true))
-canvas.addEventListener('lostpointercapture', (event) => finishPress(event.pointerId, true))
-function cancelGesture() {
+function interruptedPress(id: number) {
+  if (id !== gestures.pointerId || nativeDragging || stopRecovery) return
+  if (!win || !mousePress || dragMode === 'native') return finishPress(id, true)
+  stopRecovery = recoverMouseDrag(
+    () => invoke<[number, number] | null>('pet_drag_sample'),
+    (x, y) => movePress(id, x, y),
+    () => finishPress(id, true)
+  )
+}
+
+window.addEventListener('pointerup', (event) => {
+  if (event.pointerId !== gestures.pointerId) return
+  if (dragMode === 'js') movePress(event.pointerId, event.screenX, event.screenY)
+  finishPress(event.pointerId)
+})
+canvas.addEventListener('pointercancel', (event) => interruptedPress(event.pointerId))
+canvas.addEventListener('lostpointercapture', (event) => interruptedPress(event.pointerId))
+window.addEventListener('blur', () => {
+  if (gestures.pointerId !== undefined) interruptedPress(gestures.pointerId)
+  gestures.rub(null, performance.now())
+})
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return
   if (gestures.pointerId !== undefined) finishPress(gestures.pointerId, true)
   gestures.rub(null, performance.now())
-}
-window.addEventListener('blur', cancelGesture)
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cancelGesture()
 })
 
 canvas.addEventListener('pointerleave', () => {
@@ -380,12 +408,12 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   if (gestures.active) return
-  updateMenuState()
-  openMenu(event.clientX, event.clientY)
+  menu.show(mode)
 })
 
 async function restorePosition() {
   if (!win) return
+  await refreshDesktop()
   scale = await win.scaleFactor()
   const raw = localStorage.getItem(POS_KEY)
   if (raw) {
@@ -446,7 +474,7 @@ function updateGaze(rx: number, ry: number, distance: number, now: number) {
 async function pollCursor() {
   if (!win || gestures.active || document.hidden) return
   const p = await cursorPosition()
-  if (gestures.active || (menuEl && !menuEl.hidden)) return
+  if (gestures.active || menu.open) return
   const now = performance.now()
   const cx = p.x / scale
   const cy = p.y / scale
@@ -473,18 +501,21 @@ function holdAction(next: PetAction, ms: number) {
 
 function startWalk() {
   if (!win) return false
-  const span = window.screen.availWidth - window.innerWidth
-  if (span < 200) return false
+  const area = areaForWindow(winPos, petSize(), desktopAreas.length ? desktopAreas : [fallbackArea()])
+  if (!area) return false
+  const minX = area.x
+  const maxX = area.x + area.w - window.innerWidth
+  if (maxX - minX < 200) return false
   let dist = (120 + Math.random() * 260) * (Math.random() < 0.5 ? -1 : 1)
-  if (winPos.x + dist < 0 || winPos.x + dist > span) dist = -dist
-  walkTarget = Math.min(span, Math.max(0, winPos.x + dist))
+  if (winPos.x + dist < minX || winPos.x + dist > maxX) dist = -dist
+  walkTarget = Math.min(maxX, Math.max(minX, winPos.x + dist))
   enterAction('walk')
   scene.face(Math.sign(dist))
   return true
 }
 
 function stepWalk(dt: number) {
-  if (walkTarget === null || mode !== 'walk' || gestures.active) return
+  if (walkTarget === null || mode !== 'walk' || gestures.active || menu.open) return
   const left = walkTarget - winPos.x
   const step = Math.min(Math.abs(left), 78 * dt)
   winPos = { x: winPos.x + Math.sign(left) * step, y: winPos.y }
@@ -507,7 +538,7 @@ function weighted<K extends string>(options: Array<[K, number]>): K {
 }
 
 function autoTick(now: number) {
-  if (previewAction || gestures.active || mode !== 'idle' || (menuEl && !menuEl.hidden)) return
+  if (previewAction || gestures.active || mode !== 'idle' || menu.open) return
   const idleFor = now - lastActivity
   if (idleFor > AUTO_SLEEP_MS) {
     autoSleeping = true

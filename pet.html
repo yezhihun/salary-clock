@@ -68,76 +68,48 @@
           transform: translateY(-6px);
         }
       }
-      .pet-menu {
-        position: fixed;
-        z-index: 20;
-        box-sizing: border-box;
-        width: min(220px, calc(100vw - 10px));
-        max-height: calc(100vh - 10px);
-        overflow-y: auto;
-        padding: 7px;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 3px;
-        border-radius: 8px;
-        border: 1px solid rgba(126, 163, 118, 0.42);
-        background: rgba(14, 21, 15, 0.96);
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
-        backdrop-filter: blur(12px);
-      }
-      .pet-menu[hidden] {
-        display: none;
-      }
-      .pet-menu button {
-        min-height: 30px;
-        padding: 6px 7px;
-        border: 0;
-        border-radius: 5px;
-        background: transparent;
-        color: #dfe9dc;
-        font: 11px/1.2 Manrope, "PingFang SC", sans-serif;
-        text-align: center;
-        cursor: pointer;
-      }
-      .pet-menu button:hover {
-        background: rgba(184, 244, 119, 0.14);
-        color: #b8f477;
-      }
-      .pet-menu button.active {
-        background: rgba(184, 244, 119, 0.13);
-        color: #c8ff8e;
-      }
-      .pet-menu .wide {
-        grid-column: 1 / -1;
-      }
-      .pet-menu .quiet {
-        color: #9ca99a;
-      }
-      .pet-menu .gestures {
-        padding: 4px 0 7px;
-        border-bottom: 1px solid rgba(184, 244, 119, .16);
-        color: #b8d3ae;
-        font: 11px/1.4 "PingFang SC", sans-serif;
-        text-align: center;
-      }
     </style>
   </head>
   <body>
     <div id="stage"><canvas id="pet"></canvas></div>
     <div id="fps"></div>
     <div id="zzz" aria-hidden="true">z z z</div>
-    <nav id="menu" class="pet-menu" hidden>
-      <div class="wide gestures">头顶来回划是摸摸 · 轻点敲头 · 长按拎起</div>
-      <button type="button" data-action="pet">摸摸</button>
-      <button type="button" data-action="feed">喂食</button>
-      <button type="button" data-action="work">工作</button>
-      <button type="button" data-action="walk">散步</button>
-      <button type="button" data-action="sit">坐下</button>
-      <button type="button" data-action="wave">打招呼</button>
-      <button type="button" data-action="sleep">睡觉</button>
-      <button type="button" data-action="accessory">配饰 · 时钟领带</button>
-      <button type="button" data-action="settings" class="wide">工资设置</button>
-      <button type="button" data-action="hide" class="wide quiet">隐藏桌宠</button>
+    <nav id="menu" aria-label="小薪菜单" hidden>
+      <header>
+        <div role="tablist" aria-label="桌宠操作">
+          <button role="tab" id="actions-tab" aria-controls="actions" aria-selected="true">动作</button>
+          <button role="tab" id="outfit-tab" aria-controls="outfit" aria-selected="false" tabindex="-1">配置</button>
+        </div>
+        <button data-close aria-label="关闭菜单"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <section id="actions" role="tabpanel" aria-labelledby="actions-tab">
+        <div class="action-grid">
+          <button data-action="pet"><svg viewBox="0 0 24 24"><path d="M12 21 3.6 12.5C-2 6.5 6 0 12 6c6-6 14 1 8.4 6.5Z"/></svg>摸摸</button>
+          <button data-action="feed"><svg viewBox="0 0 24 24"><path d="M2 11h20a10 10 0 0 1-20 0ZM9 5l-1 3m6-5-1 4m5-2-1 3M8 21h8"/></svg>喂食</button>
+          <button data-action="work"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M1 20h22M9 10l2 2 4-4"/></svg>工作</button>
+          <button data-action="walk"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 2-4 4-1 4 4h3m-7-4-2 7-5 6m5-6 5 1 2 5"/></svg>散步</button>
+          <button data-action="sit"><svg viewBox="0 0 24 24"><path d="M6 13V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8M6 17v4m12-4v4"/><rect x="3" y="13" width="18" height="4" rx="2"/></svg>坐下</button>
+          <button data-action="wave"><svg viewBox="0 0 24 24"><path d="m6 13-2-5a1.5 1.5 0 0 1 3-1l2 5-3-7a1.5 1.5 0 0 1 3-1l3 7-2-6a1.5 1.5 0 0 1 3-1l3 8 1-3c1-2 3-1 3 1l-1 6a7 7 0 0 1-12 4l-4-5c-1-2 1-3 3-2ZM17 2q4 0 5 4"/></svg>打招呼</button>
+          <button data-action="sleep"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10ZM18 2v6m-3-3h6"/></svg><span>睡觉</span></button>
+          <button data-action="stretch"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.5"/><path d="m3 4 4 7h10l4-7m-9 7v5m-5 5 5-5 5 5"/></svg>伸懒腰</button>
+        </div>
+        <footer>
+          <button data-action="settings"><svg viewBox="0 0 24 24"><path d="M4 7h5m6 0h5M4 17h9m6 0h1"/><circle cx="12" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>工资设置</button>
+          <button data-action="hide"><svg viewBox="0 0 24 24"><path d="m3 3 18 18M9 5q8-2 13 7l-3 4M6 6l-4 6q5 9 15 6m-7-8a3 3 0 0 0 4 4"/></svg>隐藏桌宠</button>
+        </footer>
+      </section>
+      <section id="outfit" role="tabpanel" aria-labelledby="outfit-tab" hidden>
+        <div class="dressing-room">
+          <button id="try-on" aria-label="放大预览" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+          </button>
+          <div id="slots"></div>
+        </div>
+        <footer>
+          <button id="clear-outfit">全部卸下</button>
+          <button data-close class="done">完成</button>
+        </footer>
+      </section>
     </nav>
     <script type="module" src="/src/pet/main.ts"></script>
   </body>

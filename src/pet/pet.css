@@ -1,13 +1,195 @@
-/* Pet window: the webview and canvas must stay fully transparent. */
-html,
-body {
+#menu {
+  --mint: #a6edcc;
+  --muted: #acc2bb;
+  --panel-height: 146px;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  margin: auto;
+  width: min(246px, calc(100vw - 8px));
+  height: fit-content;
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 9px;
+  border: 1px solid #40524f;
+  border-radius: 17px;
+  color: #edf6f2;
+  background: linear-gradient(145deg, #1b2d2a, #121d1e 72%);
+  box-shadow: 0 2px 6px #0004;
+  font: 500 13px/1.2 -apple-system, "PingFang SC", sans-serif;
+}
+
+#menu button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
   background: transparent;
+  cursor: pointer;
 }
 
-canvas {
-  outline: none;
+#menu svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  /* The 3D idle loop is paused by the renderer when this is requested. */
+#menu header, #menu [role="tablist"], #menu footer {
+  display: flex;
+  gap: 6px;
+  color: var(--muted);
+}
+
+#menu header, #menu footer { height: 33px }
+#menu [role="tablist"] {
+  flex: 1;
+  padding: 3px;
+  background: #0c191a;
+  border-radius: 11px;
+}
+
+#menu [role="tab"], #menu footer button { flex: 1 }
+#menu header > button { width: 30px }
+#menu header svg { width: 18px; height: 18px }
+#menu [aria-selected="true"], #menu .done {
+  background: var(--mint);
+  color: #102921;
+  font-weight: 650;
+}
+
+.action-grid, .dressing-room {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  min-height: var(--panel-height);
+  margin: 8px 0;
+}
+
+#menu .action-grid button, #menu [data-item] {
+  background: #ffffff0c;
+  box-shadow: inset 0 0 0 1px #ffffff08;
+}
+#menu .action-grid button {
+  justify-content: flex-start;
+  padding-left: 18px;
+}
+
+.action-grid svg { color: var(--mint) }
+[data-action="pet"] svg, [data-action="wave"] svg { color: #ffad9d }
+[data-action="feed"] svg, [data-action="sit"] svg { color: #f9c684 }
+[data-action="sleep"] svg, [data-action="stretch"] svg { color: #bcbbff }
+
+#menu button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #24463c;
+  box-shadow: inset 0 0 0 1px #69b794;
+}
+#menu .action-grid [aria-pressed="true"]::after {
+  content: "";
+  margin-left: auto;
+  margin-right: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+#actions footer {
+  border-top: 1px solid #ffffff16;
+  box-sizing: border-box;
+  padding-top: 4px;
+}
+
+#menu footer button { font-size: 12px; gap: 5px }
+.dressing-room { grid-template-columns: minmax(0, 1fr) 125px; gap: 8px }
+#menu #try-on {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  background: radial-gradient(ellipse at 50% 44%, #f7f6e8, #bfdbce);
+  color: #375749;
+}
+
+#try-on canvas {
+  position: absolute;
+  width: 119%;
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+#try-on svg { position: absolute; top: 7px; right: 7px; z-index: 1 }
+#menu #try-on[aria-expanded="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+}
+#try-on[aria-expanded="true"] canvas { width: 100% }
+#try-on[aria-expanded="true"] + #slots { display: none }
+#try-on[aria-expanded="true"] svg { display: none }
+#try-on[aria-expanded="true"]::after {
+  content: "返回";
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  background: #ffffffa6;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+#slots, .slot-options {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.slot-row {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: auto 1fr;
+}
+.slot-row > span { color: var(--muted) }
+#menu [data-item] {
+  gap: 6px;
+  min-height: 26px;
+  border-radius: 7px;
+}
+#menu [data-item]::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border: 1px solid #859a94;
+  border-radius: 50%;
+}
+#menu [data-item][aria-pressed="true"]::before {
+  border-color: var(--mint);
+  background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6l3 3 5-6' fill='none' stroke='%23102921' stroke-width='1.7'/%3E%3C/svg%3E") center/11px no-repeat;
+}
+#menu button:disabled { opacity: .42; cursor: default }
+#menu button:enabled:hover:not(#try-on) { filter: brightness(1.14); background-image: linear-gradient(#ffffff0e, #ffffff0e) }
+#menu #try-on:hover { box-shadow: inset 0 0 0 2px var(--mint) }
+#menu button:enabled:active { filter: brightness(.88) }
+#menu button:focus-visible { outline: 2px solid #ffdc99; outline-offset: -2px }
+
+@media (max-width: 219px) {
+  .dressing-room { grid-template-columns: 1fr }
+  #menu #try-on { min-height: 100px }
+  #try-on canvas { width: 100px }
+  #menu .action-grid button { padding-left: 0; justify-content: center; gap: 3px }
+  #menu footer svg, #menu .action-grid [aria-pressed="true"]::after { display: none }
 }

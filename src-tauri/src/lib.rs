@@ -73,6 +73,28 @@ fn pet_move_to(app: tauri::AppHandle, x: f64, y: f64) {
   sync_bubble_position(&app);
 }
 
+/// Only queried if WebKit interrupts a mouse press. AppKit reports points from
+/// the bottom left of the primary display, even on a different-scale monitor.
+#[tauri::command]
+fn pet_drag_sample(app: tauri::AppHandle) -> Option<(f64, f64)> {
+  #[cfg(target_os = "macos")]
+  {
+    use objc2_app_kit::NSEvent;
+    if NSEvent::pressedMouseButtons() & 1 == 0 {
+      return None;
+    }
+    let screen = app.primary_monitor().ok()??;
+    let height = screen.size().height as f64 / screen.scale_factor();
+    let point = NSEvent::mouseLocation();
+    Some((point.x, height - point.y))
+  }
+  #[cfg(not(target_os = "macos"))]
+  {
+    let _ = app;
+    None
+  }
+}
+
 /// Position the bubble centered above the pet window (logical pixels).
 fn place_bubble(app: &tauri::AppHandle) {
   let Some(pet) = app.get_webview_window("pet") else {
@@ -173,6 +195,7 @@ fn pet_snapshot(data_url: String, name: Option<String>) {
 fn create_pet_windows(app: &tauri::App) -> tauri::Result<()> {
   let pet = WebviewWindowBuilder::new(app, "pet", WebviewUrl::App("pet.html".into()))
     .title("薪时钟 · 桌宠")
+    .accept_first_mouse(true)
     .inner_size(256.0, 256.0)
     .min_inner_size(160.0, 160.0)
     .resizable(false)
@@ -202,6 +225,9 @@ fn create_pet_windows(app: &tauri::App) -> tauri::Result<()> {
     WebviewUrl::App("pet-bubble.html".into()),
   )
   .title("薪时钟 · 气泡")
+  // Showing a lift line must not take key-window status from the dragged pet.
+  .focusable(false)
+  .focused(false)
   .inner_size(300.0, 120.0)
   .resizable(false)
   .decorations(false)
@@ -297,6 +323,7 @@ pub fn run() {
       set_opacity,
       ping,
       pet_move_to,
+      pet_drag_sample,
       show_bubble,
       pet_set_level,
       pet_open_main,

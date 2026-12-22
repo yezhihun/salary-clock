@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { LIFT_DELAY, PetGestures } from './gestures'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LIFT_DELAY, PetGestures, recoverMouseDrag } from './gestures'
 
 describe('desktop pet gestures', () => {
   const start = { x: 200, y: 300 }
@@ -65,5 +65,51 @@ describe('desktop pet gestures', () => {
     g.begin(1, 'head', start, 1900)
     expect(g.rub(.11, 1920)).toBe(false)
     expect(g.rub(-.11, 1960)).toBe(false)
+  })
+})
+
+describe('拖拽时失焦或丢失指针捕获', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('按住期间跨屏继续移动，物理松手只落地一次', async () => {
+    vi.useFakeTimers()
+    const g = new PetGestures()
+    g.begin(1, 'head', { x: 30, y: 50 }, 0)
+    const samples: [number, number][] = [[20, 51], [-160, 90]]
+    const moves: unknown[] = []
+    const release = vi.fn(() => g.end(1, 80, true))
+    recoverMouseDrag(
+      async () => samples.shift() ?? null,
+      (x, y) => moves.push(g.move(1, { x, y })),
+      release
+    )
+    await vi.advanceTimersByTimeAsync(25)
+    expect(moves).toEqual([{ dx: -10, dy: 1 }, { dx: -190, dy: 40 }])
+    expect(g.active).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(release).toHaveBeenCalledTimes(1)
+    expect(release).toHaveReturnedWith({ type: 'drop' })
+    expect(g.active).toBe(false)
+  })
+
+  it('正常松手后忽略上一轮迟到的采样，不干扰下一次按下', async () => {
+    vi.useFakeTimers()
+    const move = vi.fn()
+    const release = vi.fn()
+    const stop = recoverMouseDrag(async () => [100, 100], move, release)
+    stop()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(move).not.toHaveBeenCalled()
+    expect(release).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('系统查询不可用时退出，不会一直粘着鼠标', async () => {
+    vi.useFakeTimers()
+    const release = vi.fn()
+    recoverMouseDrag(async () => { throw new Error('unavailable') }, vi.fn(), release)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(release).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

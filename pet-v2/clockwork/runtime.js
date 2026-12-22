@@ -3,6 +3,7 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {character} from './dragon.js'
 import {touchFeedback, touchZones} from './touch.js'
+import {createAccessories} from './accessories.js'
 
 export function createClockPet(canvas,{accessory='tie'}={}){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
@@ -36,13 +37,13 @@ export function createClockPet(canvas,{accessory='tie'}={}){
   prop(bowl,new T.CylinderGeometry(.35,.251,.25,44),0xd86332,0,.13,.807);prop(bowl,new T.SphereGeometry(.311),0xffce77,0,.242,.807).scale.y=.31
   const {sin,cos,PI,min,max}=Math,clamp=T.MathUtils.clamp
   const FRONT=.414
-  let time=0,age=0,wag=0,act='idle',yaw=FRONT,tilt=0,blinkAt=2.41,natural=4.2,tracking=false,attention=0,nextGlance=1
+  let time=0,age=0,wag=0,action='idle',yaw=FRONT,tilt=0,blinkAt=2.41,natural=4.2,tracking=false,attention=0,nextGlance=1
+  let fitting=false
   const pointer=new T.Vector2(),glance=new T.Vector2(),state={}
   let pressed=false,rub=0,strength=1
-  function setAccessory(id){pet.tie.visible=id!=='none'}
-  setAccessory(accessory)
+  const {animate:animateAccessory, ...accessoryControls}=createAccessories(pet,accessory)
   function playAction(a,intensity=1){
-    act=a;age=0;strength=clamp(intensity,1,3)
+    action=a;age=0;strength=clamp(intensity,1,3)
     if(a!=='drag')tilt=0
     if(a!=='pet')rub=0
     if(a==='blink')blinkAt=time
@@ -50,6 +51,7 @@ export function createClockPet(canvas,{accessory='tie'}={}){
   }
   const pulse=(len,lead=.25,tail=.3)=>age>=len?0:age<lead*len?sin(PI/2*age/(lead*len)):age<(1-tail)*len?1:cos(PI/2*(age-(1-tail)*len)/(tail*len))
   function render(dt){
+    const act=fitting?'idle':action
     dt=clamp(dt||0,0,.1);time+=dt;age+=dt
     const ease=(name,value,speed=9)=>state[name]=T.MathUtils.damp(state[name]??0,value,speed,dt)
     if(time>natural){blinkAt=time;natural+=(Math.random()<.2?.35:2.6+Math.random()*2.6)}
@@ -89,6 +91,7 @@ export function createClockPet(canvas,{accessory='tie'}={}){
     pet.ears.forEach((ear,i)=>ear.rotation.z+=.1*petting-.24*flinch-.21*drag+(i?1:-1)*.09*kick)
     pet.tuft.rotation.z+=.21*flinch+.15*stroke
     pet.tie.rotation.z=.6*sway+.045*kick
+    animateAccessory(time,walk,sleep,drag)
     // Sweep in front of the cheek rather than through the wider head.
     const lift=wave+stretch
     pet.arm.position.z=.031+.42*lift
@@ -116,7 +119,7 @@ export function createClockPet(canvas,{accessory='tie'}={}){
     // Counter-translate the feet-origin rig so it swings from the grab point.
     pet.root.position.x=2.23*sin(sway)
     pet.root.position.y=jump+.265*drag+.04*bounce+.15*max(0,-impact)
-    const turned=ease('yaw',yaw,5)
+    const turned=ease('yaw',fitting?FRONT:yaw,5)
     pet.root.rotation.y=turned+dx*.22*(1-walk)
     pet.root.rotation.z=sway+stride*.04+.02*sin(time*.9)*(1-sleep)*(1-sit)
     shadow.material.opacity=1-2*pet.root.position.y
@@ -135,6 +138,6 @@ export function createClockPet(canvas,{accessory='tie'}={}){
     setAttention(v){attention=clamp(v,0,1)},
     lookAtNormalized(x,y){tracking=true;pointer.set(clamp(x,-1,1),clamp(y,-1,1))},
     setLookAt(x,y){const b=canvas.getBoundingClientRect();tracking=true;pointer.set(clamp((x-b.left)*2/b.width-1,-1,1),clamp(1-(y-b.top)*2/b.height,-1,1))},clearLookAt(){tracking=false;pointer.set(0,0)},
-    cycleAccessory(){pet.tie.visible=!pet.tie.visible;return pet.tie.visible?'tie':'none'},accessoryId:()=>pet.tie.visible?'tie':'none',accessoryLabel:id=>id==='none'?'无配饰':'时钟领带',
-    metrics:()=>({action:act,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls}),snapshot(){render(0);return canvas.toDataURL()}}
+    ...accessoryControls,setFitting(value){fitting=value},
+    metrics:()=>({action,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls}),snapshot(){render(0);return canvas.toDataURL()}}
 }

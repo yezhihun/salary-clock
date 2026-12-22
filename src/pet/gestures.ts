@@ -4,6 +4,29 @@ const DRAG_SLOP = 5
 export type PetPart = 'head' | 'body'
 type Point = { x: number; y: number }
 
+// Losing WebKit capture is not a mouse-up. Only run this fallback after an
+// interruption, with one sample in flight and a cancellation guard per press.
+export function recoverMouseDrag(
+  sample: () => Promise<[number, number] | null>,
+  move: (x: number, y: number) => void,
+  release: () => void
+) {
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout>
+  async function check() {
+    const point = await sample().catch(() => null)
+    if (stopped) return
+    if (!point) return release()
+    move(...point)
+    timer = setTimeout(check, 20)
+  }
+  void check()
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+  }
+}
+
 // Presses use screen coordinates: client coordinates change as the window moves.
 // Strokes use canvas coordinates, scaled to the size of the character.
 export class PetGestures {
